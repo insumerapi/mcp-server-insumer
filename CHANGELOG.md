@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.1 (2026-12-04)
+
+- **`insumer_configure_settings` describes `maxUnprovenDiscount` as the API defines it:** 0 = no discount without proof, 100 = the same as a proven wallet, `null` = the store default of 5%. Text only: no tool name, input, output or annotation changes.
+- SKILL.md names Tempo and drops Blast in its chain list; the README links the ChatGPT plugin.
+
 ## 1.24.0 (2026-11-13)
 
 - **Tempo (chain ID 4217) is supported; Blast (81457) is retired.** The merchant token and NFT tools (`insumer_configure_tokens`, `insumer_configure_nfts`) accept `chainId` 4217 and no longer accept 81457. `insumer_attest` takes any EVM chain ID as before; the API answers a request naming Blast with a 400 that says the network has shut down. The counts are unchanged: 37 chains, 31 of them EVM.

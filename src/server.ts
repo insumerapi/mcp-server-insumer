@@ -14,7 +14,7 @@ import {
 import { summarizeBatchTrust } from "./batch-summary.js";
 import { HOSTED_DESCRIPTION_NOTE, hostedPricing, hostedPricingText, type MeteredPath } from "./hosted-pricing.js";
 
-export const VERSION = "1.24.0";
+export const VERSION = "1.24.1";
 const API_BASE = "https://api.insumermodel.com/v1";
 const KEYGEN_URL = "https://api.insumermodel.com/v1/keys/create";
 
@@ -1048,7 +1048,7 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
         .max(100)
         .nullable()
         .optional()
-        .describe("Most a wallet without proof of control can get, in percent: 0 = no discount, null = the same as a proven wallet"),
+        .describe("Most a wallet without proof of control can get, in percent: 0 = no discount, 100 = the same as a proven wallet, null = the default (5)"),
       maxDiscountsPerWalletPerDay: z
         .number()
         .int()
