@@ -1,16 +1,21 @@
 # mcp-server-insumer
 
-[![npm](https://img.shields.io/npm/v/mcp-server-insumer)](https://www.npmjs.com/package/mcp-server-insumer) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/insumerapi/mcp-server-insumer/blob/main/LICENSE) [![Glama](https://glama.ai/mcp/servers/insumerapi/mcp-server-insumer/badge)](https://glama.ai/mcp/servers/insumerapi/mcp-server-insumer) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![npm](https://img.shields.io/npm/v/mcp-server-insumer)](https://www.npmjs.com/package/mcp-server-insumer) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/insumerapi/mcp-server-insumer/blob/main/LICENSE) [![Glama](https://glama.ai/mcp/servers/insumerapi/mcp-server-insumer/badge)](https://glama.ai/mcp/servers/insumerapi/mcp-server-insumer)
 
-MCP server for [InsumerAPI](https://insumermodel.com/developers/): condition-based access infrastructure. Send a wallet and conditions, get a signed boolean across 37 chains. No balances exposed, no identity required. Every result is signed and checkable offline against the published keys, and on EVM chains an optional Merkle proof lets the verifier check the balance against the block header without trusting the API.
+Your agent is about to pay a wallet or let it in. It needs to know whether that wallet actually meets the condition first, and it needs an answer someone else can check later. Reading balances yourself means one RPC setup per chain, decimals per token, and a result that only your code ever saw.
 
-Enables AI agents (Claude Desktop, Cursor, Windsurf, and any MCP-compatible client) to add condition-based access to any workflow: verify on-chain conditions, discover merchants, generate signed discount codes, and onboard new merchants.
+`mcp-server-insumer` gives any MCP client (Claude, ChatGPT, Cursor, Windsurf) [InsumerAPI](https://insumermodel.com/developers/) as tools. The agent states a condition ("holds at least 100 USDC on Base", "has a Coinbase Verification", "is a registered ERC-8004 agent") and gets back a signed yes or no that anyone can verify offline.
 
-**In production:** [AsterPay](https://github.com/AsterPay/erc8183-kya-hook), a non-custodial payments orchestrator settling through licensed EU partners, uses InsumerAPI attestations in its live ERC-8183 agentic-commerce trust checks. [Case study](https://insumermodel.com/blog/asterpay-kya-erc8183-attestation-integration.html).
+- **37 blockchains.** Up to 10 conditions per request, each on its own chain: 31 EVM chains plus Solana, XRPL and other non-EVM chains.
+- **Signed booleans, no balances.** Each condition comes back met or not met, signed twice: ES256 and a post-quantum ML-DSA-65 signature. Amounts never appear in the response. On EVM chains an optional Merkle proof ties the answer to the block header.
+- **Checkable offline.** Verify any result against the published keys with [`insumer-verify`](https://www.npmjs.com/package/insumer-verify), without calling the API again.
+- **Wallet trust profiles.** One call returns a fact profile organized by dimension (stablecoins, governance, staking and more). No score, no opinion, just cryptographically verifiable evidence.
+- **27 tools.** Attestation, trust profiles, compliance templates, signed discount codes, ACP and UCP commerce flows, merchant setup.
+- **Try it without installing.** The hosted server at `https://api.insumermodel.com/mcp` is in [Claude's connector directory](https://claude.ai/directory/insumerapi) and [ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6ac02f0983b0819189bdf9074149a9bb): ten tools, no key. See [Hosted endpoint](#hosted-endpoint-no-install).
 
-Also available as: [LangChain](https://pypi.org/project/langchain-insumer/) (26 tools, PyPI) | [ElizaOS](https://www.npmjs.com/package/@insumermodel/plugin-eliza) (10 actions, npm) | [ChatGPT plugin](https://chatgpt.com/plugins/plugin_asdk_app_6ac02f0983b0819189bdf9074149a9bb) (OpenAI plugin directory) | [insumer-verify](https://www.npmjs.com/package/insumer-verify) (client-side verification, npm)
+Once it is connected, ask your agent something like:
 
-**[Full AI Agent Verification API guide](https://insumermodel.com/ai-agent-verification-api/)**: covers all 37 chains, trust profiles, commerce protocols, and signature verification.
+> Does 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 hold at least 1 ETH on Ethereum? Show me the signed result.
 
 ## Quick Start
 
@@ -193,7 +198,7 @@ if (result.valid) {
 }
 ```
 
-This reports five independent verdicts: ECDSA signature, condition hash integrity, block freshness, attestation expiry, and the post-quantum signature (`insumer-verify` 1.8.1+ reports it as verified, refuted, absent, or unverifiable). Zero runtime dependencies, uses Web Crypto API.
+This reports five independent verdicts: ECDSA signature, condition hash integrity, block freshness, attestation expiry, and the post-quantum signature (`insumer-verify` 1.8.1+ reports it as verified, refuted, absent, or unverifiable). One runtime dependency (`@noble/post-quantum`, for ML-DSA-65); ECDSA uses the Web Crypto API.
 
 ## Tools (27)
 
@@ -300,6 +305,12 @@ If the API cannot reach one or more blockchain data sources after retries, `insu
 ## Supported Chains (37)
 
 31 EVM chains + Solana + XRP Ledger + Bitcoin + Tron + Stellar + Sui. Includes Ethereum, Base, Polygon, Arbitrum, Optimism, BNB Chain, Avalanche, XDC, Robinhood Chain, Arc, and 21 more EVM. [Full list →](https://insumermodel.com/developers/api-reference/)
+
+## In production
+
+[AsterPay](https://github.com/AsterPay/erc8183-kya-hook), a non-custodial payments orchestrator settling through licensed EU partners, uses InsumerAPI attestations in its live ERC-8183 agentic-commerce trust checks. [Case study](https://insumermodel.com/blog/asterpay-kya-erc8183-attestation-integration.html).
+
+**[Full AI Agent Verification API guide](https://insumermodel.com/ai-agent-verification-api/)**: covers all 37 chains, trust profiles, commerce protocols, and signature verification.
 
 ## Also Available As
 
