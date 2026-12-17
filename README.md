@@ -239,7 +239,7 @@ This reports five independent verdicts: ECDSA signature, condition hash integrit
 
 | Tool | Description |
 |------|-------------|
-| `insumer_buy_key` | Buy a new API key with USDC (no auth required). Agent-friendly: no email needed, the sending wallet becomes the key's identity and signs a fixed text naming the payment (`senderSignature`; a call without it returns the text). One key per wallet. `amount` required, minimum $5. Volume discounts: $0.04–$0.02/call. Supported chains: Ethereum, Base, Polygon, Arbitrum, Optimism, BNB Chain, Avalanche, Solana. Non-refundable. |
+| `insumer_buy_key` | Buy a new API key with USDC (no auth required). Agent-friendly: no email needed, the sending wallet becomes the key's identity and signs a fixed text naming the payment (`senderSignature`; a call without it returns the text). The response always carries the API key string (shown once). One key per wallet. `amount` required, minimum $5. Volume discounts: $0.04–$0.02/call. Supported chains: Ethereum, Base, Polygon, Arbitrum, Optimism, BNB Chain, Avalanche, Solana. Non-refundable. |
 | `insumer_credits` | Check credit balance and tier. |
 | `insumer_buy_credits` | Buy verification credits with USDC. `amount` required, minimum $5. Volume discounts: $0.04–$0.02/call. Supported chains: Ethereum, Base, Polygon, Arbitrum, Optimism, BNB Chain, Avalanche, Solana. Non-refundable. First purchase registers the sending wallet; subsequent purchases must come from it or include `updateWallet: true`. Registering or replacing the wallet takes `senderSignature` from the wallet that sent the payment. |
 | `insumer_confirm_payment` | Confirm USDC payment for a discount code. |

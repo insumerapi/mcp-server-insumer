@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.24.2 (2026-12-17)
+
+- **`insumer_buy_key` always returns the API key string.** The tool now sends `keyDelivery: "apiKey"`. Before, it sent no `keyDelivery`, so the API's default (`"wallet"`) withheld the key whenever the Insumer Access pass minted to the buyer's wallet, and this server authenticates only with `INSUMER_API_KEY` or x402: the credits could not be spent through it. The wallet still receives the pass. No tool name, input or annotation changes; the description says the key comes back. The hosted tool set is unchanged (`insumer_buy_key` is not hosted).
+
 ## 1.24.1 (2026-12-04)
 
 - **`insumer_configure_settings` describes `maxUnprovenDiscount` as the API defines it:** 0 = no discount without proof, 100 = the same as a proven wallet, `null` = the store default of 5%. Text only: no tool name, input, output or annotation changes.

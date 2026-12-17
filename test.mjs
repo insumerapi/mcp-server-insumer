@@ -373,6 +373,7 @@ console.log("\n6. Hosted mode over streamable HTTP (HOSTED_TOOLS, daily cap 0)")
     await run(shown, "insumer_buy_credits", { txHash: tx, chainId: 8453, amount: 5, updateWallet: true, senderSignature: "0x22" });
     await run(shown, "insumer_buy_merchant_credits", { id: "acme", txHash: tx, chainId: "solana", amount: 5, updateWallet: true, senderSignature: "sig33" });
     assert(sent.length === 3 && sent[0].url.endsWith("/keys/buy") && sent[0].body.senderSignature === "0x11" && sent[0].body.amount === 5, "buy_key sends senderSignature and amount in the body");
+    assert(sent[0].body.keyDelivery === "apiKey", "buy_key always asks for the key string (the server cannot sign in with a wallet)");
     assert(sent[1].url.endsWith("/credits/buy") && sent[1].body.senderSignature === "0x22" && sent[1].body.updateWallet === true, "buy_credits sends senderSignature and updateWallet in the body");
     assert(sent[2].url.endsWith("/merchants/acme/credits") && sent[2].body.senderSignature === "sig33" && sent[2].body.chainId === "solana" && !("id" in sent[2].body), "buy_merchant_credits sends senderSignature in the body, the id in the path");
     const desc = (s, n) => s._registeredTools[n].description;

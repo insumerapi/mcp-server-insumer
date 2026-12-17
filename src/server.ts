@@ -14,7 +14,7 @@ import {
 import { summarizeBatchTrust } from "./batch-summary.js";
 import { HOSTED_DESCRIPTION_NOTE, hostedPricing, hostedPricingText, type MeteredPath } from "./hosted-pricing.js";
 
-export const VERSION = "1.24.1";
+export const VERSION = "1.24.2";
 const API_BASE = "https://api.insumermodel.com/v1";
 const KEYGEN_URL = "https://api.insumermodel.com/v1/keys/create";
 
@@ -888,7 +888,7 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
 
   tool(
     "insumer_buy_key",
-    `Register a new API key against a USDC payment the caller has already sent (no auth required, no email). This tool does not move funds: it submits the transaction hash and a signature from the wallet that sent the payment. ${PURCHASE_NOTE} The sending wallet becomes the key's wallet: one key per wallet, and an existing key is topped up with a credit purchase instead. Non-refundable. ${PRICING_NOTE}`,
+    `Register a new API key against a USDC payment the caller has already sent (no auth required, no email). This tool does not move funds: it submits the transaction hash and a signature from the wallet that sent the payment. ${PURCHASE_NOTE} The sending wallet becomes the key's wallet: one key per wallet, and an existing key is topped up with a credit purchase instead. The response always carries the API key string, shown once: store it and set it as INSUMER_API_KEY, since this server authenticates with a key. Non-refundable. ${PRICING_NOTE}`,
     {
       txHash: TxHash.describe("Transaction hash proving payment"),
       chainId: PurchaseChainId,
@@ -898,7 +898,9 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
     },
     { title: "Register a paid API key", ...CREATES },
     async (args) => {
-      const result = await publicApiCall("POST", "/keys/buy", args);
+      // Always ask for the key: the API's default keyDelivery "wallet" withholds it when the
+      // Insumer Access pass mints, and this server cannot sign in with a wallet.
+      const result = await publicApiCall("POST", "/keys/buy", { ...args, keyDelivery: "apiKey" });
       return formatResult(result);
     }
   );
