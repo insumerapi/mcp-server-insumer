@@ -263,6 +263,65 @@ assert(await rejects(client, "insumer_verify", { merchantId: "acme", wallet: "0x
   assert([trustDesc, batchDesc].every((d) => /155 base checks across 27 chains in 10 dimensions/.test(d) && /176 checks across 29 chains in 14 dimensions/.test(d) && /2026-10-08/.test(d) && /account/.test(d) && /fixed order/.test(d)), "the trust tools carry the counts, the check set version, the account dimension and the fixed order");
 }
 
+console.log("\n3b. Loose formats with one meaning are read; the rest is refused with a clear message");
+{
+  const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+  const { createInsumerServer } = await import("./build/server.js");
+  const realFetch = globalThis.fetch;
+  let sent = null;
+  globalThis.fetch = async (url, init) => { sent = { url: String(url), body: init?.body ? JSON.parse(init.body) : null }; return new Response(JSON.stringify({ ok: true, data: {}, meta: {} }), { headers: { "Content-Type": "application/json" } }); };
+  const local = new Client({ name: "test-loose", version: "0.0.0" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([createInsumerServer({ apiKey: "insr_live_test" }).server.connect(a), local.connect(b)]);
+  const send = async (name, args) => { sent = null; const r = await local.callTool({ name, arguments: args }); return { sent, error: r.isError ? text(r) : null }; };
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const attestWith = (c, top = {}) => send("insumer_attest", { wallet, ...top, conditions: [c] });
+  try {
+    const strict = (await attestWith(cond)).sent.body;
+    assert(same(strict, { wallet, conditions: [cond] }), "a strict attest call is sent exactly as given");
+    assert(same((await attestWith({ ...cond, chainId: "1" })).sent?.body, strict), "chainId as text is sent as the number");
+    const nulls = Object.fromEntries(Object.keys(attest.inputSchema.properties.conditions.items.properties).filter((k) => !(k in cond)).map((k) => [k, null]));
+    const topNulls = Object.fromEntries(Object.keys(attest.inputSchema.properties).filter((k) => !["wallet", "conditions"].includes(k)).map((k) => [k, null]));
+    assert(Object.keys(nulls).length === 19 && same((await attestWith({ ...cond, ...nulls }, topNulls)).sent?.body, strict), "null in every unused optional field is sent as if left out");
+    assert((await attestWith({ ...cond, chainId: "solana" })).sent?.body.conditions[0].chainId === "solana", "a named chain is unchanged");
+    const typed = (await attestWith({ ...cond, decimals: "18", taxon: "0" })).sent?.body.conditions[0];
+    assert(typed?.decimals === 18 && typed?.taxon === 0, "decimals and taxon as text are sent as numbers");
+    const agent = { type: "erc8004_agent", chainId: 8453 };
+    assert((await attestWith({ ...agent, agentId: 1 })).sent?.body.conditions[0].agentId === "1", "agentId as a number is sent as text");
+    assert((await attestWith({ ...agent, agentId: "9".repeat(78) })).sent?.body.conditions[0].agentId === "9".repeat(78), "a long agentId as text keeps every digit");
+    const big = await attestWith({ ...agent, agentId: 9007199254740993 });
+    assert(!big.sent && /loses digits/.test(big.error), "an agentId number past 2^53 is refused, not rounded");
+    const delegation = { delegator: wallet, delegate: wallet, authority: "0x" + "f".repeat(64), caveats: [], salt: "7", signature: "0x11" };
+    assert((await attestWith({ type: "erc7710_delegation", delegation: { ...delegation, salt: 7 } })).sent?.body.conditions[0].delegation.salt === "7", "a small salt number is still sent as text");
+    assert(/loses digits/.test((await attestWith({ type: "erc7710_delegation", delegation: { ...delegation, salt: 2 ** 60 } })).error), "a salt number past 2^53 is refused, not rounded");
+    for (const [bad, want, name] of [
+      [{ chainId: "base" }, /Expected an EVM chain ID as a number, e\.g\. 1 \(Ethereum\) or 8453 \(Base\).* at conditions\[0\]\.chainId/, "a chain name"],
+      [{ chainId: "" }, /Expected an EVM chain ID/, "an empty chainId"],
+      [{ chainId: "0x1" }, /Expected an EVM chain ID/, "a hex chainId"],
+      [{ chainId: "01" }, /Expected an EVM chain ID/, "a chainId with a leading zero"],
+      [{ chainId: " 1" }, /Expected an EVM chain ID/, "a chainId with a space"],
+      [{ chainId: "1.0" }, /Expected an EVM chain ID/, "a chainId with decimals"],
+      [{ threshold: true }, /Expected a decimal string, e\.g\. "100" or "0\.5" at conditions\[0\]\.threshold/, "a threshold that is not a number"],
+      [{ contractAddress: 7 }, /Expected a contract address.* at conditions\[0\]\.contractAddress/, "a contract address that is not text"],
+      [{ agentId: true }, /Expected an unsigned integer as a decimal string/, "an agentId that is not a number"],
+      [{ type: null }, /conditions\[0\]\.type/, "null in a required field"],
+    ]) {
+      const r = await attestWith({ ...cond, ...bad });
+      assert(!r.sent && want.test(r.error ?? "") && !/Invalid input(?! )/.test(r.error), `${name} is refused before sending, and the message says what to send`);
+    }
+    assert(same((await send("insumer_wallet_trust", { wallet, solanaWallet: null, proof: null })).sent?.body, { wallet }), "trust reads null optional wallets and proof as left out");
+    assert(!(await send("insumer_wallet_trust", { wallet: null })).sent, "trust still requires the wallet");
+    assert(same((await send("insumer_batch_wallet_trust", { wallets: [{ wallet, suiWallet: null }], proof: null, detail: null })).sent?.body, { wallets: [{ wallet }] }), "batch trust reads null optional fields as left out");
+    assert((await send("insumer_list_tokens", { chain: "8453", symbol: null, type: null })).sent?.url.endsWith("/tokens?chain=8453"), "list_tokens takes the chain as text");
+    assert((await send("insumer_list_merchants", { limit: "5", offset: "0", token: null })).sent?.url.endsWith("/merchants?limit=5&offset=0"), "list_merchants takes limit and offset as text");
+    assert((await send("insumer_configure_settings", { id: "acme", maxUnprovenDiscount: null })).sent?.body.maxUnprovenDiscount === null, "configure_settings still sends null, which means the store default there");
+    assert(!(await send("insumer_configure_nfts", { id: "acme", nftCollections: [{ name: "A", contractAddress: "0x" + "a".repeat(40), chainId: 1, discount: 10, enabled: null }] })).sent, "the merchant tools still refuse null where it has no meaning");
+  } finally {
+    globalThis.fetch = realFetch;
+    await local.close();
+  }
+}
+
 console.log("\n4. Free live calls");
 const jwks = await client.callTool({ name: "insumer_jwks", arguments: {} });
 assert(!jwks.isError && /insumer-attest-v1/.test(text(jwks)), "insumer_jwks returns the live key set");

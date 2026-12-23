@@ -14,7 +14,7 @@ import {
 import { summarizeBatchTrust } from "./batch-summary.js";
 import { HOSTED_DESCRIPTION_NOTE, hostedPricing, hostedPricingText, type MeteredPath } from "./hosted-pricing.js";
 
-export const VERSION = "1.25.0";
+export const VERSION = "1.25.1";
 const API_BASE = "https://api.insumermodel.com/v1";
 const KEYGEN_URL = "https://api.insumermodel.com/v1/keys/create";
 
@@ -91,6 +91,10 @@ export const HOSTED_TOOLS = [
 
 // Tools that spend credits; a hosted deployment notes its pricing on these.
 const METERED_TOOLS = new Set(["insumer_attest", "insumer_wallet_trust", "insumer_batch_wallet_trust"]);
+
+// Tools that change nothing, where null in an optional field can only mean "not given".
+// The merchant and payment tools are left out: there null can be a value of its own.
+const NULL_AS_ABSENT = new Set<string>(HOSTED_TOOLS);
 
 async function publicApiCall(
   method: string,
@@ -175,6 +179,33 @@ function formatResult(result: ApiResult) {
 // Every free-text input has a format and a length limit. The API validates
 // again server-side; these reject malformed input before any request is sent.
 
+// Some clients send every optional field and put null in the unused ones, or send a
+// whole number as text. On the tools that only read or sign, both are taken for the
+// one thing they can mean; anything that could be read two ways is still refused, and
+// the message says what to send. The advertised schemas are the same either way.
+
+/** Reads null in an optional field as "not given". Not for tools where null is a value. */
+function nullAsAbsent<T extends z.ZodRawShape>(shape: T): T {
+  return Object.fromEntries(
+    Object.entries(shape).map(([key, field]) => {
+      if (!field.isOptional()) return [key, field];
+      const read = z.preprocess((v) => (v === null ? undefined : v), field);
+      return [key, field.description ? read.describe(field.description) : read];
+    })
+  ) as unknown as T;
+}
+
+/** Reads a whole number written as text ("8453") as the number. */
+function wholeNumber<T extends z.ZodTypeAny>(field: T) {
+  const read = z.preprocess((v) => (typeof v === "string" && /^(?:0|[1-9]\d{0,14})$/.test(v) ? Number(v) : v), field);
+  return field.description ? read.describe(field.description) : read;
+}
+
+/** Replaces the bare "Invalid input" of a union with what the field takes. */
+const takes = (message: string): { errorMap: z.ZodErrorMap } => ({
+  errorMap: (issue, ctx) => ({ message: issue.code === "invalid_union" ? message : ctx.defaultError }),
+});
+
 const B58 = "1-9A-HJ-NP-Za-km-z";
 const EvmAddress = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "EVM address: 0x followed by 40 hex characters");
 const SolanaAddress = z.string().regex(new RegExp(`^[${B58}]{32,44}$`), "Solana address: base58, 32-44 characters");
@@ -202,17 +233,26 @@ const SuiGenericCoinType = z
   .string()
   .max(600)
   .regex(/^0x[0-9a-fA-F]{1,64}::[A-Za-z_][A-Za-z0-9_]*::[A-Za-z_][A-Za-z0-9_]*<[A-Za-z0-9:_<>, ]+>$/, "Sui coin type with type parameters");
-const ConditionContractRef = z.union([ContractRef, SuiGenericCoinType]);
+const ConditionContractRef = z.union([ContractRef, SuiGenericCoinType], takes("Expected a contract address, a coin type, or 'native', as text"));
 const DecimalString = z.string().max(80).regex(/^\d+(\.\d+)?$/, "Decimal string, e.g. \"100\" or \"0.5\"");
-const DecimalArg = z.union([DecimalString, z.number()]).transform((v) => String(v));
+const DecimalArg = z.union([DecimalString, z.number()], takes('Expected a decimal string, e.g. "100" or "0.5"')).transform((v) => String(v));
 const UintString = z.string().regex(/^\d{1,78}$/, "Unsigned integer as a decimal string");
+// Above 2^53 a JSON number has already lost digits, so it could name another ID.
+const LARGE_AS_TEXT = "A number this large loses digits: send it as a decimal string";
+const AgentId = z.preprocess((v) => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? String(v) : v), z.string({
+  errorMap: (issue, ctx) => ({
+    message: issue.code !== "invalid_type" || issue.received === "undefined" ? ctx.defaultError
+      : typeof ctx.data === "number" && ctx.data > Number.MAX_SAFE_INTEGER ? LARGE_AS_TEXT
+      : "Expected an unsigned integer as a decimal string, e.g. \"1\"",
+  }),
+}).regex(/^\d{1,78}$/, "Unsigned integer as a decimal string"));
 const ShortText = (max: number) => z.string().max(max);
 const Domain = z
   .string()
   .max(253)
   .regex(/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9-]{1,59})$/, "Domain name, e.g. example.com");
 
-const ChainId = z
+const ChainId = wholeNumber(z
   .union([
     z.number().int().describe("EVM chain ID"),
     z.literal("solana"),
@@ -221,8 +261,8 @@ const ChainId = z
     z.literal("tron"),
     z.literal("stellar"),
     z.literal("sui"),
-  ])
-  .describe("Chain identifier: EVM chain ID (integer, includes 50 for XDC), 'solana', 'xrpl', 'bitcoin', 'tron', 'stellar', or 'sui'");
+  ], takes("Expected an EVM chain ID as a number, e.g. 1 (Ethereum) or 8453 (Base), or one of 'solana', 'xrpl', 'bitcoin', 'tron', 'stellar', 'sui'"))
+  .describe("Chain identifier: EVM chain ID (integer, includes 50 for XDC), 'solana', 'xrpl', 'bitcoin', 'tron', 'stellar', or 'sui'"));
 
 const OnboardingChainId = z
   .union([
@@ -557,6 +597,7 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
   ) => {
     if (allow && !allow.has(name)) return undefined;
     if (options.hostedPricing && METERED_TOOLS.has(name)) description += HOSTED_DESCRIPTION_NOTE;
+    if (NULL_AS_ABSENT.has(name)) inputSchema = nullAsAbsent(inputSchema);
     return server.registerTool(
       name,
       { title: annotations.title, description, inputSchema, outputSchema: RESULT_SCHEMA, annotations },
@@ -584,7 +625,7 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
       format: z.enum(["jwt"]).optional().describe("Set to 'jwt' to include a Wallet Auth by InsumerAPI token (ES256-signed JWT) in the response, with its ML-DSA-65 sibling pqJwt beside it. The jwt is verifiable by any standard JWT library using JWKS at /.well-known/jwks.json."),
       conditions: z
         .array(
-          z.object({
+          z.object(nullAsAbsent({
             type: z.enum(["token_balance", "nft_ownership", "eas_attestation", "farcaster_id", "evm_view_call", "ratio_to_amount", "ratio_to_supply", "erc8004_agent", "erc7710_delegation", "account_code"]).describe("Condition type: token_balance, nft_ownership (EVM, Solana and XRPL), eas_attestation, farcaster_id (Farcaster IdRegistry on Optimism), evm_view_call (single-address-argument view function returning bool; EVM chains only), ratio_to_amount (balance >= multiple * amount; EVM chains only), ratio_to_supply (balance / totalSupply >= minFraction; EVM chains, ERC-20 only), erc8004_agent (registered ERC-8004 agent on Base; agentId required), erc7710_delegation (signed MetaMask-framework delegation validity on Base; delegationManager, expectedDelegator, and delegation required; max 3 per request), or account_code (the code state of the wallet address itself on an EVM chain; expect required, delegate optional with expect 'eip7702'; no contractAddress)"),
             contractAddress: ConditionContractRef.optional().describe("Token or NFT contract address (required for token_balance, nft_ownership, ratio_to_amount, and ratio_to_supply; ratio_to_supply requires an ERC-20 contract, no native). 'native' means the chain's native coin and is for token_balance and ratio_to_amount only. Tempo (chainId 4217) has no native coin, so 'native' is rejected with a 400 there: pass the token's contract address. nft_ownership needs the NFT contract address (0x + 40 hex on EVM). On Solana it takes a verified collection address, which any NFT in that collection satisfies, or one NFT's mint address (or the asset ID of a compressed or Core NFT); an unverified collection tag never counts. 'native' with nft_ownership is rejected with a 400, so use token_balance for the native coin. On Sui, pass a coin type address::module::Name: native SUI is '0x2::sui::SUI', and 'native' is not accepted there. A coin type may carry type parameters in angle brackets."),
             chainId: ChainId.optional(),
@@ -592,7 +633,7 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
             multiple: DecimalArg.optional().describe("For ratio_to_amount: collateralization multiple as a decimal string (e.g. \"10\" for 'hold >= 10x the amount'). Met iff balance >= multiple * amount. Numbers are accepted and coerced. Must be > 0."),
             amount: DecimalArg.optional().describe("For ratio_to_amount: per-request reference amount in token/display units as a decimal string (e.g. \"100\" for 100 USDC, not base units/wei). Numbers are accepted and coerced. Must be > 0."),
             minFraction: DecimalArg.optional().describe("For ratio_to_supply: required share of total supply, a decimal string in (0,1] (e.g. \"0.005\" for 0.5%). Met iff balance / totalSupply() >= minFraction. Numbers are accepted and coerced. For project/governance tokens, not stablecoins."),
-            decimals: z.number().int().min(0).max(77).optional().describe("Optional. Leave it out: the token's own decimals are always read from the chain. If sent it is only a cross-check, and a value that differs from the token's own decimals is rejected with a 400."),
+            decimals: wholeNumber(z.number().int().min(0).max(77)).optional().describe("Optional. Leave it out: the token's own decimals are always read from the chain. If sent it is only a cross-check, and a value that differs from the token's own decimals is rejected with a 400."),
             label: z.string().max(100).optional().describe("Human-readable label"),
             schemaId: Bytes32.optional().describe("EAS schema ID (bytes32 hex). Required for eas_attestation unless template is provided."),
             attester: EvmAddress.optional().describe("Expected attester address (optional, for eas_attestation)"),
@@ -600,9 +641,9 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
             template: z.enum(["coinbase_verified_account", "coinbase_verified_country", "coinbase_one", "gitcoin_passport_score", "gitcoin_passport_active"]).optional().describe("Compliance template name. Use instead of raw schemaId/attester/indexer for eas_attestation. Gitcoin Passport templates check Sybil resistance on Optimism."),
             currency: z.string().min(1).max(40).regex(/^[\x20-\x7E]+$/).optional().describe("XRPL trust line currency code (e.g. 'RLUSD'). Case-sensitive: enter it exactly as the issuer created it. Required for XRPL trust line tokens, ignored for other chains."),
             assetCode: z.string().regex(/^[A-Za-z0-9]{1,12}$/).optional().describe("Stellar trustline asset code (e.g. 'USDC', 'BENJI'). Required for Stellar non-native (trustline) tokens. Use contractAddress 'native' for XLM. Ignored for other chains. Flows into conditionHash so different assets on the same issuer produce different hashes."),
-            taxon: z.number().int().min(0).max(4294967295).optional().describe("XRPL NFToken taxon filter: an integer from 0 to 4294967295 (optional, for nft_ownership on XRPL only). Filters NFTs by issuer + taxon."),
+            taxon: wholeNumber(z.number().int().min(0).max(4294967295)).optional().describe("XRPL NFToken taxon filter: an integer from 0 to 4294967295 (optional, for nft_ownership on XRPL only). Filters NFTs by issuer + taxon."),
             selector: z.string().max(100).regex(/^[A-Za-z_][A-Za-z0-9_]*\(address\)$/).optional().describe("Required for evm_view_call. Canonical signature of a view function returning bool, in the form 'functionName(address)' (e.g. 'hasAccess(address)'). Single-address-argument view functions only; the 4-byte selector is derived from this signature."),
-            agentId: UintString.optional().describe("Required for erc8004_agent. The ERC-8004 agent ID as a uint256 decimal string; the caller must supply it (the deployed Identity Registry has no wallet-to-agentId reverse lookup). Met iff the attested wallet owns the agent NFT (ownerOf) or is the registry's signature-verified agentWallet binding. Registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432 on Base; chainId 8453 only. Honest semantics: registration is permissionless minting, so the signed statement implies no vetting, no reputation, no endorsement."),
+            agentId: AgentId.optional().describe("Required for erc8004_agent. The ERC-8004 agent ID as a uint256 decimal string; the caller must supply it (the deployed Identity Registry has no wallet-to-agentId reverse lookup). Met iff the attested wallet owns the agent NFT (ownerOf) or is the registry's signature-verified agentWallet binding. Registry 0x8004A169FB4a3325136EB29fA0ceB6D2e539a432 on Base; chainId 8453 only. Honest semantics: registration is permissionless minting, so the signed statement implies no vetting, no reputation, no endorsement."),
             expect: z.enum(["none", "eip7702", "contract"]).optional().describe("Required for account_code: the code state the wallet address itself must be in at the anchored block. 'none' is no code (a plain key account); 'eip7702' is the EIP-7702 delegation designator (a key that has delegated execution to a contract); 'contract' is any other code (a smart-contract wallet, a protocol, a token). The three states are exclusive on a chain. EVM chains only; a non-EVM chainId is rejected with a 400. The result is met or not met, like every type: the code and the delegation target are never returned, in any format or mode. The signed evaluatedCondition is {type, chainId, expect, operator: 'code_state'}. With proof 'merkle', the proof is an EIP-1186 account proof (subject 'account_code') whose codeHash is the proven value."),
             delegate: EvmAddress.optional().describe("For account_code with expect 'eip7702' only (a 400 with any other expect): an EVM address; met iff the wallet's EIP-7702 designator points at it. Echoed in lowercase inside the signed evaluatedCondition as the caller's input; the actual delegation target is never returned."),
             delegationManager: EvmAddress.optional().describe("Required for erc7710_delegation. DelegationManager contract the delegation was signed against: one of the recognized MetaMask Delegation Framework managers on Base (current default 0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3). chainId 8453 only."),
@@ -615,10 +656,10 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
                 enforcer: EvmAddress.describe("Caveat enforcer contract address"),
                 terms: HexData(20000).describe("ABI-encoded caveat terms (hex)"),
               })).max(16).describe("Caveats the principal signed (max 16). Every enforcer must be recognized or the condition fails, with no override."),
-              salt: z.union([UintString, z.number().int().nonnegative()]).transform((v) => String(v)).describe("Delegation salt (decimal string; numbers coerced)"),
+              salt: z.union([UintString, z.number().int().nonnegative().refine(Number.isSafeInteger, LARGE_AS_TEXT)], takes("Expected an unsigned integer as a decimal string")).transform((v) => String(v)).describe("Delegation salt (decimal string; numbers coerced)"),
               signature: HexData(20000).describe("EIP-712 signature over the delegation (hex). EOA recovery, or ERC-1271 for smart-contract principals."),
             }).optional().describe("Required for erc7710_delegation. The signed ERC-7710 delegation to evaluate. Met iff ALL of: attested wallet is the delegate; declared delegator is expectedDelegator; EIP-712 signature verifies (EOA or ERC-1271); unrevoked at the anchored block; every caveat enforcer recognized; any time-window caveat currently satisfied. Recognized enforcers: timestamp (evaluated), erc20_transfer_amount, native_transfer_amount, allowed_targets, limited_calls (the last four are REPORTED as declaredLimits: redemption enforces them, the attestation does not simulate enforcement). A delegation result that is not met carries failReason, and an attestation that includes a delegation condition expires in 5 minutes instead of 30."),
-          })
+          }))
         )
         .min(1)
         .max(10)
@@ -677,7 +718,7 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
     {
       wallets: z
         .array(
-          z.object({
+          z.object(nullAsAbsent({
             wallet: EvmAddress.describe("EVM wallet address (0x...)"),
             solanaWallet: SolanaAddress.optional().describe("Solana wallet address (base58). Adds the Solana dimension."),
             xrplWallet: XrplAddress.optional().describe("XRPL wallet address (r-address). Adds the XRPL dimension."),
@@ -685,7 +726,7 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
             tronWallet: TronAddress.optional().describe("Tron wallet address (T-prefixed). Adds the Tron dimension."),
             stellarWallet: StellarAddress.optional().describe("Stellar wallet address (G-prefixed). Lets the rows on Stellar evaluate; adds no dimension."),
             suiWallet: SuiAddress.optional().describe("Sui wallet address (0x + 64 hex). Lets the rows on Sui evaluate; adds no dimension."),
-          })
+          }))
         )
         .min(1)
         .max(10)
@@ -810,8 +851,8 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
     {
       token: ShortText(32).optional().describe("Filter by accepted token symbol, e.g. 'UNI'"),
       verified: z.enum(["true", "false"]).optional().describe("Filter by domain verification status"),
-      limit: z.number().int().min(1).max(200).optional().describe("Results per page (default 50, max 200)"),
-      offset: z.number().int().min(0).optional().describe("Pagination offset (default 0)"),
+      limit: wholeNumber(z.number().int().min(1).max(200)).optional().describe("Results per page (default 50, max 200)"),
+      offset: wholeNumber(z.number().int().min(0)).optional().describe("Pagination offset (default 0)"),
     },
     { title: "List merchants", ...READ_ONLY },
     async (args) => {
@@ -853,7 +894,7 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
     "insumer_list_tokens",
     "List the tokens and NFT collections listed in the Insumer registry. Filter by chain, symbol, or asset type. The registry is a directory, not the list of what can be checked: an attestation can check any token on a supported chain, and NFTs on EVM chains, Solana and XRPL, whether listed or not. An empty result means nothing is listed under that filter, not that the token is unsupported.",
     {
-      chain: z.union([z.number().int(), z.literal("solana"), z.literal("xrpl"), z.literal("bitcoin")]).optional().describe("Filter by chain ID"),
+      chain: wholeNumber(z.union([z.number().int(), z.literal("solana"), z.literal("xrpl"), z.literal("bitcoin")], takes("Expected an EVM chain ID as a number, or one of 'solana', 'xrpl', 'bitcoin'"))).optional().describe("Filter by chain ID"),
       symbol: ShortText(32).optional().describe("Filter by token symbol"),
       type: z.enum(["token", "nft"]).optional().describe("Filter by asset type"),
     },

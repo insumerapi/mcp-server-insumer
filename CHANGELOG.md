@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.1 (2026-12-23)
+
+- **The tools that read or sign accept two more ways of writing the same thing.** `null` in an optional field is read as "not given", and a whole number written as text (`chainId: "8453"`, also `decimals`, `taxon`, `limit`, `offset` and the registry's `chain`) as the number. `agentId` also takes a number. Applies to the 11 `HOSTED_TOOLS`. The merchant and payment tools are unchanged, because `null` can be a value there (`maxUnprovenDiscount`).
+- **Clearer refusals.** A wrong `chainId`, `threshold`, `contractAddress` or `agentId` is answered with what the field takes, not "Invalid input". Anything that could be read two ways (a chain name, hex, a leading zero) is still refused.
+- **Fix: a delegation `salt` sent as a number above 2^53 is refused.** JSON had already rounded it, so the delegation could not match. Send it as text.
+- No tool name, description, output or annotation changes.
+
 ## 1.25.0 (2026-12-23)
 
 - **New tool `insumer_ask`: ask how to use InsumerAPI.** Takes one `question` (up to 1,000 characters) and returns an answer drawn from the public documentation, with a source link. No key and no credits. The answer is generated text, not a signed result. By default it calls `POST /v1/chat`.
