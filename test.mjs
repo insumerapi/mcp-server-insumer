@@ -177,11 +177,11 @@ console.log("\n2. Tool list and annotations");
 const client = await connect({});
 const { tools } = await client.listTools();
 const names = tools.map((t) => t.name);
-assert(tools.length === 27, `27 tools listed (got ${tools.length})`);
+assert(tools.length === 28, `28 tools listed (got ${tools.length})`);
 
 const READ_ONLY = new Set([
   "insumer_jwks", "insumer_compliance_templates", "insumer_list_merchants", "insumer_get_merchant",
-  "insumer_list_tokens", "insumer_check_discount", "insumer_credits", "insumer_merchant_status", "insumer_validate_code",
+  "insumer_list_tokens", "insumer_check_discount", "insumer_credits", "insumer_merchant_status", "insumer_validate_code", "insumer_ask",
 ]);
 const DESTRUCTIVE = new Set([
   "insumer_configure_tokens", "insumer_configure_nfts", "insumer_configure_settings",
@@ -196,12 +196,12 @@ for (const t of tools) {
   if (!names.some((n) => n !== t.name && (t.description ?? "").includes(n))) noCrossRefs++;
   else console.log(`    ${t.name} description names another tool`);
 }
-assert(annotated === 27, `all 27 tools carry the four hints (got ${annotated})`);
-assert(honest === 27, `read-only and destructive hints match the intended classification (got ${honest})`);
-assert(titled === 27, `all 27 tools have a title (got ${titled})`);
-assert(noCrossRefs === 27, `no description names another tool (got ${noCrossRefs})`);
+assert(annotated === 28, `all 28 tools carry the four hints (got ${annotated})`);
+assert(honest === 28, `read-only and destructive hints match the intended classification (got ${honest})`);
+assert(titled === 28, `all 28 tools have a title (got ${titled})`);
+assert(noCrossRefs === 28, `no description names another tool (got ${noCrossRefs})`);
 const withOutput = tools.filter((t) => t.outputSchema?.type === "object" && t.outputSchema.properties?.ok && t.outputSchema.properties?.data).length;
-assert(withOutput === 27, `all 27 tools declare the result output schema (got ${withOutput})`);
+assert(withOutput === 28, `all 28 tools declare the result output schema (got ${withOutput})`);
 const attest = tools.find((t) => t.name === "insumer_attest");
 assert(attest.annotations.readOnlyHint === false, "insumer_attest is not marked read-only (it spends credits or a payment)");
 const batchTool = tools.find((t) => t.name === "insumer_batch_wallet_trust");
@@ -268,6 +268,8 @@ const jwks = await client.callTool({ name: "insumer_jwks", arguments: {} });
 assert(!jwks.isError && /insumer-attest-v1/.test(text(jwks)), "insumer_jwks returns the live key set");
 const merchants = await client.callTool({ name: "insumer_list_merchants", arguments: { limit: 1 } });
 assert(!merchants.isError, "insumer_list_merchants answers");
+const shortQ = await client.callTool({ name: "insumer_ask", arguments: { question: " a " } }).catch((e) => ({ isError: true, content: [{ type: "text", text: String(e) }] }));
+assert(shortQ.isError, "insumer_ask refuses an empty question before any request");
 const code = await client.callTool({ name: "insumer_validate_code", arguments: { code: "INSR-ZZZZZ" } });
 assert(/valid/i.test(text(code)), "insumer_validate_code answers for a well-formed code");
 const sameJson = (r) => { try { return JSON.stringify(r.structuredContent) === JSON.stringify(JSON.parse(text(r))); } catch { return false; } };
@@ -307,7 +309,7 @@ console.log("\n6. Hosted mode over streamable HTTP (HOSTED_TOOLS, daily cap 0)")
   const http = new Client({ name: "test-http", version: "0.0.0" });
   await http.connect(new StreamableHTTPClientTransport(url));
   const hosted = (await http.listTools()).tools.map((t) => t.name);
-  assert(hosted.length === 10 && hosted.includes("insumer_attest") && !hosted.includes("insumer_setup") && !hosted.includes("insumer_buy_key"), "hosted mode serves the 10 HOSTED_TOOLS and none of the key, credit or merchant tools");
+  assert(hosted.length === 11 && hosted.includes("insumer_ask") && hosted.includes("insumer_attest") && !hosted.includes("insumer_setup") && !hosted.includes("insumer_buy_key"), "hosted mode serves the 11 HOSTED_TOOLS and none of the key, credit or merchant tools");
   const capped = await http.callTool({ name: "insumer_attest", arguments: { wallet, conditions: [cond] } });
   assert(capped.isError && /daily allowance/.test(text(capped)), "a metered call past the cap is refused before anything is sent");
   const free = await http.callTool({ name: "insumer_jwks", arguments: {} });

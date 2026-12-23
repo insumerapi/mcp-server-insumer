@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.0 (2026-12-23)
+
+- **New tool `insumer_ask`: ask how to use InsumerAPI.** Takes one `question` (up to 1,000 characters) and returns an answer drawn from the public documentation, with a source link. No key and no credits. The answer is generated text, not a signed result. By default it calls `POST /v1/chat`.
+- **`HOSTED_TOOLS` includes `insumer_ask`** (11 tools), and `createInsumerServer` takes an `askHandler` option, so a hosted deployment can answer and count its callers itself.
+- No change to the other 27 tools.
+
 ## 1.24.2 (2026-12-17)
 
 - **`insumer_buy_key` always returns the API key string.** The tool now sends `keyDelivery: "apiKey"`. Before, it sent no `keyDelivery`, so the API's default (`"wallet"`) withheld the key whenever the Insumer Access pass minted to the buyer's wallet, and this server authenticates only with `INSUMER_API_KEY` or x402: the credits could not be spent through it. The wallet still receives the pass. No tool name, input or annotation changes; the description says the key comes back. The hosted tool set is unchanged (`insumer_buy_key` is not hosted).

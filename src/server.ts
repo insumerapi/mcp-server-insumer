@@ -14,7 +14,7 @@ import {
 import { summarizeBatchTrust } from "./batch-summary.js";
 import { HOSTED_DESCRIPTION_NOTE, hostedPricing, hostedPricingText, type MeteredPath } from "./hosted-pricing.js";
 
-export const VERSION = "1.24.2";
+export const VERSION = "1.25.0";
 const API_BASE = "https://api.insumermodel.com/v1";
 const KEYGEN_URL = "https://api.insumermodel.com/v1/keys/create";
 
@@ -57,7 +57,16 @@ export interface InsumerServerOptions {
    * signed payload is untouched.
    */
   hostedPricing?: boolean;
+  /**
+   * Answers insumer_ask in place of the public question endpoint. A hosted
+   * deployment sets this so its callers are counted one by one instead of
+   * sharing the deployment's own address. Resolve to { ok: false } to refuse.
+   */
+  askHandler?: (question: string) => Promise<AskResult>;
 }
+
+/** An answer about using InsumerAPI, or the reason there is none. */
+export type AskResult = { ok: true; reply: string } | { ok: false; error: string };
 
 /**
  * Tools a hosted, anonymous deployment serves on a shared key. Everything here
@@ -77,6 +86,7 @@ export const HOSTED_TOOLS = [
   "insumer_list_tokens",
   "insumer_check_discount",
   "insumer_validate_code",
+  "insumer_ask",
 ] as const;
 
 // Tools that spend credits; a hosted deployment notes its pricing on these.
@@ -94,6 +104,23 @@ async function publicApiCall(
     body: body ? JSON.stringify(body) : undefined,
   });
   return res.json() as Promise<ApiResult>;
+}
+
+// The public question endpoint: no key, a flat { reply } or { error, resetIn }.
+async function publicAsk(question: string): Promise<AskResult> {
+  const failed: AskResult = { ok: false, error: "The question could not be answered right now. The documentation is at https://insumermodel.com/developers/" };
+  try {
+    const res = await fetch(`${API_BASE}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: question, context: "agent" }),
+    });
+    const body = (await res.json()) as { reply?: unknown; error?: unknown };
+    if (res.ok && typeof body.reply === "string" && body.reply) return { ok: true, reply: body.reply };
+    return typeof body.error === "string" ? { ok: false, error: body.error } : failed;
+  } catch {
+    return failed;
+  }
 }
 
 type ToolResult = {
@@ -1220,6 +1247,23 @@ export function createInsumerServer(options: InsumerServerOptions = {}): { serve
       const data = await res.json();
       return {
         content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+      };
+    }
+  );
+
+  tool(
+    "insumer_ask",
+    "Ask a question about how to use InsumerAPI and get an answer drawn from its public documentation, with a source link: which endpoint or condition type fits a task, what a field or error means, how to verify a signed result. The answer is generated text, not a signed result, and it says nothing about any wallet. Each question stands alone, so include the context it needs. Never include API keys, private keys or personal data. No authentication required, no credits consumed.",
+    {
+      question: z.string().trim().min(2).max(1000).describe("One self-contained question about using InsumerAPI, e.g. 'How do I check that a wallet owns an NFT from a collection on Base?'"),
+    },
+    { title: "Ask how to use InsumerAPI", ...READ_ONLY },
+    async (args) => {
+      const answer = await (options.askHandler ?? publicAsk)(args.question);
+      if (!answer.ok) return { content: [{ type: "text" as const, text: answer.error }], isError: true };
+      return {
+        content: [{ type: "text" as const, text: answer.reply }],
+        structuredContent: { ok: true, data: { answer: answer.reply, signed: false } },
       };
     }
   );

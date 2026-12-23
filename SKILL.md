@@ -62,6 +62,11 @@ export INSUMER_API_KEY="insr_live_..."
 #### `insumer_setup(email, appName?)`
 Generate a free InsumerAPI key instantly. Returns an `insr_live_...` key with 10 free verifications plus 100 requests a day. No credit card required. One free key per email, with a per-IP daily limit.
 
+### Questions (free, no auth)
+
+#### `insumer_ask(question)`
+Ask how to use InsumerAPI: which endpoint or condition type fits, what a field or error means, how to verify a result. Answers come from the public documentation with a source link. Generated text, not a signed result. Never include keys or personal data.
+
 ### Key Discovery (free)
 
 #### `insumer_jwks()`
