@@ -57,15 +57,20 @@ function dimensionLine(name: string, dim: Dimension): string {
   return line;
 }
 
-// "held" counts asset rows only. The account dimension's rows are facts about the
-// address (contract code, EIP-7702 delegation), so they are reported beside the
-// assets rather than added to them; a profile without that dimension keeps the
-// plain count.
-function heldLine(summary: Record<string, unknown>, dims: Record<string, unknown>): string {
-  const account = isObject(dims.account) ? dims.account : null;
-  const accountPresent = account && typeof account.passCount === "number" ? account.passCount : null;
-  if (accountPresent === null || typeof summary.totalPassed !== "number" || summary.totalPassed < accountPresent) return `${str(summary.totalPassed)} held`;
-  return `${summary.totalPassed - accountPresent} assets held, ${accountPresent} account facts present`;
+// "held" and "not held" count asset rows only. The account dimension's rows are
+// facts about the address (contract code, EIP-7702 delegation), so they are
+// reported beside the assets, present or not present, rather than added to them;
+// a profile without that dimension keeps the plain counts.
+function countsLine(summary: Record<string, unknown>, dims: Record<string, unknown>): string {
+  const account = isObject(dims.account) ? dims.account : {};
+  const { passCount, failCount } = account;
+  const { totalPassed, totalFailed } = summary;
+  if (
+    typeof passCount !== "number" || typeof failCount !== "number" ||
+    typeof totalPassed !== "number" || typeof totalFailed !== "number" ||
+    totalPassed < passCount || totalFailed < failCount
+  ) return `${str(totalPassed)} held, ${str(totalFailed)} not held`;
+  return `${totalPassed - passCount} assets held, ${passCount} account facts present, ${totalFailed - failCount} assets not held, ${failCount} account facts not present`;
 }
 
 function profileLines(index: number, entry: Entry, trust: Record<string, unknown>): string[] {
@@ -78,7 +83,7 @@ function profileLines(index: number, entry: Entry, trust: Record<string, unknown
   const dims = isObject(trust.dimensions) ? trust.dimensions : {};
   const lines = [
     `${index}. ${str(trust.wallet)} · ${str(trust.id)} · check set ${str(trust.conditionSetVersion)} · expires ${str(trust.expiresAt)} · ${signature}`,
-    `   ${str(summary.totalChecks)} checks: ${heldLine(summary, dims)}, ${str(summary.totalFailed)} not held, ${str(summary.totalNotEvaluated)} not evaluated`,
+    `   ${str(summary.totalChecks)} checks: ${countsLine(summary, dims)}, ${str(summary.totalNotEvaluated)} not evaluated`,
   ];
   for (const name of orderDimensions(Object.keys(dims))) {
     const dim = dims[name];

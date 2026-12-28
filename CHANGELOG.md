@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26.1 (2026-12-28)
+
+- **Fix: the batch summary no longer counts account facts as assets not held.** The counts line of `insumer_batch_wallet_trust` kept the two apart on the held side only, so "147 not held" included account rows such as "no EIP-7702 delegation on Base". It now reads "168 checks: 12 assets held, 5 account facts present, 141 assets not held, 5 account facts not present, 5 not evaluated". The signed profiles in `structuredContent` were always right and are unchanged. No tool name, input or annotation changes.
+
 ## 1.26.0 (2026-12-28)
 
 - **Scroll (chain ID 534352) is retired.** Scroll becomes a private network on January 6, 2027 and closes public access. The merchant token and NFT tools (`insumer_configure_tokens`, `insumer_configure_nfts`) no longer accept `chainId` 534352. `insumer_attest` takes any EVM chain ID as before; the API answers a request naming Scroll with a 400 that says why. The API now reads 36 chains, 30 of them EVM.
