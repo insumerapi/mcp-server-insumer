@@ -1,6 +1,6 @@
 ---
 name: insumer-verify
-description: Privacy-preserving on-chain verification across 37 blockchains (incl. Bitcoin, Tron, Stellar, Sui). Verify wallet holdings, NFT ownership, EAS attestations, and identity with ECDSA-signed proofs. No balances exposed.
+description: Privacy-preserving on-chain verification across 36 blockchains (incl. Bitcoin, Tron, Stellar, Sui). Verify wallet holdings, NFT ownership, EAS attestations, and identity with ECDSA-signed proofs. No balances exposed.
 homepage: https://insumermodel.com/developers/
 metadata:
   clawdbot:
@@ -12,7 +12,7 @@ metadata:
 
 # InsumerAPI Verification Skill
 
-Privacy-preserving on-chain token and NFT verification across 37 blockchains (31 EVM + Solana + XRPL + Bitcoin + Tron + Stellar + Sui). Returns ECDSA-signed boolean results. No raw balances exposed.
+Privacy-preserving on-chain token and NFT verification across 36 blockchains (30 EVM + Solana + XRPL + Bitcoin + Tron + Stellar + Sui). Returns ECDSA-signed boolean results. No raw balances exposed.
 
 **Version**: 1.21.0
 
@@ -75,13 +75,13 @@ Get the JWKS (RFC 7517): five entries over two keys. An ECDSA P-256 key under th
 ### On-Chain Verification
 
 #### `insumer_attest(wallet?, solanaWallet?, xrplWallet?, bitcoinWallet?, tronWallet?, stellarWallet?, suiWallet?, conditions, proof?, format?)`
-Verify 1-10 on-chain conditions (token balances, NFT ownership, EAS attestations, Farcaster identity, boolean view calls, supply/amount ratios, ERC-8004 agent registration, ERC-7710 delegation validity, and `account_code`: the code state of the wallet address itself on an EVM chain, with `expect` of `none` for a plain key account, `eip7702` for an EIP-7702 delegation designator, optionally to a given `delegate`, or `contract` for any other code; the answer is met or not met, and the code and the delegation target are never returned) across 37 chains. Returns ECDSA-signed boolean results with `evaluatedCondition`, `conditionHash` (SHA-256), and `blockNumber`/`blockTimestamp`. Stellar results include `ledgerIndex`/`ledgerHash` and surface `assetCode` (which flows into conditionHash for non-native assets). Sui results include `checkpointSequence`/`checkpointDigest`. 1 credit (2 with `proof: "merkle"` for EIP-1186 Merkle proofs, available on 27 of the 31 EVM chains: not on ZKsync Era, Sei, Viction or XDC Network, and not on non-EVM chains; subjects `account_balance` for the native coin, `account_code` for the account's code hash, `delegation_revocation` for a delegation's revocation slot, and no subject on an ERC-20 balance-slot proof). Optional `format: "jwt"` for ES256-signed JWT output.
+Verify 1-10 on-chain conditions (token balances, NFT ownership, EAS attestations, Farcaster identity, boolean view calls, supply/amount ratios, ERC-8004 agent registration, ERC-7710 delegation validity, and `account_code`: the code state of the wallet address itself on an EVM chain, with `expect` of `none` for a plain key account, `eip7702` for an EIP-7702 delegation designator, optionally to a given `delegate`, or `contract` for any other code; the answer is met or not met, and the code and the delegation target are never returned) across 36 chains. Returns ECDSA-signed boolean results with `evaluatedCondition`, `conditionHash` (SHA-256), and `blockNumber`/`blockTimestamp`. Stellar results include `ledgerIndex`/`ledgerHash` and surface `assetCode` (which flows into conditionHash for non-native assets). Sui results include `checkpointSequence`/`checkpointDigest`. 1 credit (2 with `proof: "merkle"` for EIP-1186 Merkle proofs, available on 27 of the 30 EVM chains: not on ZKsync Era, Sei, Viction or XDC Network, and not on non-EVM chains; subjects `account_balance` for the native coin, `account_code` for the account's code hash, `delegation_revocation` for a delegation's revocation slot, and no subject on an ERC-20 balance-slot proof). Optional `format: "jwt"` for ES256-signed JWT output.
 
 #### `insumer_compliance_templates()`
 List available EAS compliance templates (Coinbase Verified Account/Country/One on Base, Gitcoin Passport on Optimism). Pre-configured schema IDs, attester addresses, and decoder contracts. Free, no auth.
 
 #### `insumer_wallet_trust(wallet, solanaWallet?, xrplWallet?, bitcoinWallet?, tronWallet?, stellarWallet?, suiWallet?, proof?)`
-Generate an ECDSA-signed wallet trust fact profile. 155 base checks across 27 chains in 10 dimensions: stablecoins (USDC, USDT, OUSD, PYUSD, USDG, USD1, RLUSD, USDS, DAI, EURC across 23 EVM chains), governance, NFTs, staking, institutional stablecoins (EURCV, USDCV, USDC, BENJI across Ethereum, Solana, XRPL, Stellar, Sui), tokenized treasuries (BUIDL, USYC, OUSG, USTB, USDY), stablecoin deposits (Aave v3, sUSDS, sDAI, Morpho USDC vaults), wrapped bitcoin (cbBTC, WBTC, tBTC), names (ENS, Basenames) and account (contract code and EIP-7702 delegation at the wallet address on Ethereum, Base, Arbitrum, Optimism and Polygon; a plain key reads false on both, and which contract is never named). Up to 176 checks across 29 chains in 14 dimensions with optional Solana, XRPL, Bitcoin, and Tron wallets; Stellar and Sui wallets switch on rows inside the base dimensions. Every check is a presence check; the account rows are present or not present. Dimensions arrive in a fixed order: the base dimensions as listed, then any of solana, xrpl, bitcoin and tron that were switched on, in that order. `conditionSetVersion` (currently `2026-10-08`) is signed and names the check list; log it, never reject on it. 3 credits (6 with merkle).
+Generate an ECDSA-signed wallet trust fact profile. 154 base checks across 26 chains in 10 dimensions: stablecoins (USDC, USDT, OUSD, PYUSD, USDG, USD1, RLUSD, USDS, DAI, EURC across 22 EVM chains), governance, NFTs, staking, institutional stablecoins (EURCV, USDCV, USDC, BENJI across Ethereum, Solana, XRPL, Stellar, Sui), tokenized treasuries (BUIDL, USYC, OUSG, USTB, USDY), stablecoin deposits (Aave v3, sUSDS, sDAI, Morpho USDC vaults), wrapped bitcoin (cbBTC, WBTC, tBTC), names (ENS, Basenames) and account (contract code and EIP-7702 delegation at the wallet address on Ethereum, Base, Arbitrum, Optimism and Polygon; a plain key reads false on both, and which contract is never named). Up to 175 checks across 28 chains in 14 dimensions with optional Solana, XRPL, Bitcoin, and Tron wallets; Stellar and Sui wallets switch on rows inside the base dimensions. Every check is a presence check; the account rows are present or not present. Dimensions arrive in a fixed order: the base dimensions as listed, then any of solana, xrpl, bitcoin and tron that were switched on, in that order. `conditionSetVersion` (currently `2026-12-28`) is signed and names the check list; log it, never reject on it. 3 credits (6 with merkle).
 
 #### `insumer_batch_wallet_trust(wallets, proof?, detail?)`
 Batch trust profiles for up to 10 wallets (each accepts `wallet`, `solanaWallet`, `xrplWallet`, `bitcoinWallet`, `tronWallet`, `stellarWallet`, `suiWallet`). Faster than sequential calls. Partial success supported. 3 credits/wallet (6 with merkle). The text is a per-wallet summary by default (profile ID, held / not held / not evaluated counts, checks held per dimension in the fixed dimension order, identical for every wallet; the account dimension's checks are present rather than held); the complete signed profiles are in `structuredContent`. `detail: "full"` puts them in the text too, tens of thousands of characters per wallet; set it on the call that needs it, since profiles cannot be fetched again and a second call is charged again.
@@ -163,9 +163,9 @@ Validate an INSR-XXXXX discount code. Returns validity, discount percent, and ex
 
 `insumer_attest`, `insumer_wallet_trust`, `insumer_verify`, `insumer_acp_discount`, `insumer_ucp_discount` and `insumer_check_discount` can answer `ok: false` with error code `rpc_failure` (HTTP 503). It means a read did not complete and nothing was signed. Retry after a short delay. It is never a "no": do not report it as a failed condition or as "not eligible". `insumer_batch_wallet_trust` answers normally and carries an `error` entry for any wallet whose reads did not complete.
 
-## Supported Chains (37)
+## Supported Chains (36)
 
-Ethereum, Base, Polygon, Arbitrum, Optimism, BNB Chain, Avalanche, XDC, Sonic, Gnosis, Mantle, Scroll, Linea, zkSync Era, Taiko, Ronin, Celo, Viction, opBNB, World Chain, Unichain, Ink, Sei, Berachain, ApeChain, Chiliz, Soneium, Plume, Robinhood Chain, Arc, Tempo, Solana, XRPL, Bitcoin, Tron, Stellar, Sui.
+Ethereum, Base, Polygon, Arbitrum, Optimism, BNB Chain, Avalanche, XDC, Sonic, Gnosis, Mantle, Linea, zkSync Era, Taiko, Ronin, Celo, Viction, opBNB, World Chain, Unichain, Ink, Sei, Berachain, ApeChain, Chiliz, Soneium, Plume, Robinhood Chain, Arc, Tempo, Solana, XRPL, Bitcoin, Tron, Stellar, Sui.
 
 ## Security Model
 
@@ -173,7 +173,7 @@ Ethereum, Base, Polygon, Arbitrum, Optimism, BNB Chain, Avalanche, XDC, Sonic, G
 - **No balances exposed:** boolean results only (pass/fail), raw amounts never returned
 - **ECDSA P-256 signatures:** every response cryptographically signed; the post-quantum ML-DSA-65 signature (`pqSig`/`pqKid`, and `pqJwt` beside `jwt`) rides beside `sig`/`kid`
 - **JWKS key discovery:** five entries over two keys at [/.well-known/jwks.json](https://insumermodel.com/.well-known/jwks.json) (RFC 7517; the post-quantum key as RFC 9964 `AKP` entries), matched by `kid` or `pqKid`, never by position
-- **Optional Merkle proofs:** EIP-1186 storage proofs on 27 of the 31 EVM chains for trustless verification against block headers
+- **Optional Merkle proofs:** EIP-1186 storage proofs on 27 of the 30 EVM chains for trustless verification against block headers
 - **Independent verification:** [`insumer-verify`](https://www.npmjs.com/package/insumer-verify) (npm, zero deps; also on [PyPI](https://pypi.org/project/insumer-verify/) for Python, same checks and test vectors) reports five verdicts: signature, condition hash, block freshness, expiry, and the post-quantum signature (1.8.1+)
 
 ## Links

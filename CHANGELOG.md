@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.0 (2026-12-28)
+
+- **Scroll (chain ID 534352) is retired.** Scroll becomes a private network on January 6, 2027 and closes public access. The merchant token and NFT tools (`insumer_configure_tokens`, `insumer_configure_nfts`) no longer accept `chainId` 534352. `insumer_attest` takes any EVM chain ID as before; the API answers a request naming Scroll with a 400 that says why. The API now reads 36 chains, 30 of them EVM.
+- **Trust profile counts follow the API.** `insumer_wallet_trust` and `insumer_batch_wallet_trust` describe 154 base checks across 26 chains in 10 dimensions, up to 175 across 28 chains in 14 with the optional wallets, and check set `2026-12-28`. The only row removed is USDT on Scroll. No tool name, output or annotation changes.
+
 ## 1.25.1 (2026-12-23)
 
 - **The tools that read or sign accept two more ways of writing the same thing.** `null` in an optional field is read as "not given", and a whole number written as text (`chainId: "8453"`, also `decimals`, `taxon`, `limit`, `offset` and the registry's `chain`) as the number. `agentId` also takes a number. Applies to the 11 `HOSTED_TOOLS`. The merchant and payment tools are unchanged, because `null` can be a value there (`maxUnprovenDiscount`).

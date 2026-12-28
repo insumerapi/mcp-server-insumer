@@ -78,7 +78,7 @@ const batch = {
     results: [
       {
         trust: {
-          id: "TRST-AAAAA", wallet: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", conditionSetVersion: "2026-10-08",
+          id: "TRST-AAAAA", wallet: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", conditionSetVersion: "2026-12-28",
           expiresAt: "2026-10-07T19:32:38.129Z",
           dimensions: {
             stablecoins: { checks: [row("USDC on Ethereum", true), row("USDT on Ethereum", false)], passCount: 1, failCount: 1, notEvaluatedCount: 0, total: 2 },
@@ -96,7 +96,7 @@ const batch = {
 };
 const summaryText = summarizeBatchTrust(batch);
 assert(summaryText.startsWith("Batch trust profiles: 2 requested, 1 signed, 1 not signed. Credits charged: 3."), "summary opens with the batch counts and credits");
-assert(summaryText.includes("1. 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 · TRST-AAAAA · check set 2026-10-08"), "summary names each wallet in full with its profile ID and check set");
+assert(summaryText.includes("1. 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 · TRST-AAAAA · check set 2026-12-28"), "summary names each wallet in full with its profile ID and check set");
 assert(summaryText.includes("signed (insumer-trust-v2 + insumer-trust-pq1)"), "summary names the kids that signed the profile");
 assert(summaryText.includes("3 checks: 1 held, 1 not held, 1 not evaluated"), "summary carries the profile's own counts");
 assert(summaryText.includes("stablecoins: 1 of 2 held: USDC on Ethereum") && !summaryText.includes("USDT on Ethereum"), "summary lists only the checks held");
@@ -260,7 +260,7 @@ assert(await rejects(client, "insumer_verify", { merchantId: "acme", wallet: "0x
   assert(/^Evaluate a list of 1 to 10 conditions/.test(attest.description) && /one signed attestation/.test(attest.description) && /signed twice/.test(attest.description) && !/companion/.test(JSON.stringify(attest)), "the attest description leads with the one operation: a list of conditions in, one signed attestation out");
   assert(/failReason/.test(condProps.delegation.description) && /5 minutes/.test(condProps.delegation.description), "the delegation input carries failReason and the 5 minute expiry");
   const trustDesc = desc("insumer_wallet_trust"), batchDesc = desc("insumer_batch_wallet_trust");
-  assert([trustDesc, batchDesc].every((d) => /155 base checks across 27 chains in 10 dimensions/.test(d) && /176 checks across 29 chains in 14 dimensions/.test(d) && /2026-10-08/.test(d) && /account/.test(d) && /fixed order/.test(d)), "the trust tools carry the counts, the check set version, the account dimension and the fixed order");
+  assert([trustDesc, batchDesc].every((d) => /154 base checks across 26 chains in 10 dimensions/.test(d) && /175 checks across 28 chains in 14 dimensions/.test(d) && /2026-12-28/.test(d) && /account/.test(d) && /fixed order/.test(d)), "the trust tools carry the counts, the check set version, the account dimension and the fixed order");
 }
 
 console.log("\n3b. Loose formats with one meaning are read; the rest is refused with a clear message");
