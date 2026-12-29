@@ -219,7 +219,7 @@ assert(await rejects(client, "insumer_attest", { wallet, conditions: [{ type: "a
 assert(await rejects(client, "insumer_attest", { wallet, conditions: [{ type: "account_code", chainId: 8453, expect: "eip7702", delegate: "not-an-address" }] }), "attest rejects a malformed delegate");
 assert(await rejects(client, "insumer_wallet_trust", { wallet, solanaWallet: "0OIl" }), "trust rejects a malformed Solana wallet");
 assert(await rejects(client, "insumer_get_merchant", { id: "../../keys" }), "merchant ID rejects path characters");
-assert(await rejects(client, "insumer_request_domain_verification", { id: "acme", domain: "http://169.254.169.254/" }), "domain rejects a URL");
+assert(await rejects(client, "insumer_request_domain_verification", { id: "acme", domain: "http://example.com/" }), "domain rejects a URL");
 assert(await rejects(client, "insumer_buy_key", { txHash: "abc", chainId: 8453, amount: 5, appName: "x", senderSignature: "0x11" }), "buy_key rejects a malformed transaction hash");
 assert(await rejects(client, "insumer_confirm_payment", { code: "INSR-1", txHash: "0x" + "a".repeat(64), chainId: 8453, amount: "5" }), "confirm_payment rejects a malformed code");
 
