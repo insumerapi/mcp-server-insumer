@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26.2 (2026-12-29)
+
+- **The README lists all eleven hosted tools.** The hosted endpoint serves eleven tools with no key, including `insumer_ask`, which answers questions about using InsumerAPI. No tool name, description, input, output or annotation changes.
+
 ## 1.26.1 (2026-12-28)
 
 - **Fix: the batch summary no longer counts account facts as assets not held.** The counts line of `insumer_batch_wallet_trust` kept the two apart on the held side only, so "147 not held" included account rows such as "no EIP-7702 delegation on Base". It now reads "168 checks: 12 assets held, 5 account facts present, 141 assets not held, 5 account facts not present, 5 not evaluated". The signed profiles in `structuredContent` were always right and are unchanged. No tool name, input or annotation changes.

@@ -11,7 +11,7 @@ Your agent is about to pay a wallet or let it in. It needs to know whether that 
 - **Checkable offline.** Verify any result against the published keys with [`insumer-verify`](https://www.npmjs.com/package/insumer-verify), without calling the API again.
 - **Wallet trust profiles.** One call returns a fact profile organized by dimension (stablecoins, governance, staking and more). No score, no opinion, just cryptographically verifiable evidence.
 - **28 tools.** Attestation, trust profiles, compliance templates, signed discount codes, ACP and UCP commerce flows, merchant setup.
-- **Try it without installing.** The hosted server at `https://api.insumermodel.com/mcp` is in [Claude's connector directory](https://claude.ai/directory/insumerapi) and [ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6ac02f0983b0819189bdf9074149a9bb): ten tools, no key. See [Hosted endpoint](#hosted-endpoint-no-install).
+- **Try it without installing.** The hosted server at `https://api.insumermodel.com/mcp` is in [Claude's connector directory](https://claude.ai/directory/insumerapi) and [ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6ac02f0983b0819189bdf9074149a9bb): eleven tools, no key. See [Hosted endpoint](#hosted-endpoint-no-install).
 
 Once it is connected, ask your agent something like:
 
@@ -98,7 +98,7 @@ Instead of a key, set `INSUMER_PAYMENT_KEY` to a **throwaway Base wallet** funde
 
 The same server runs at **`https://api.insumermodel.com/mcp`** over MCP streamable HTTP, for clients that connect by URL: ChatGPT plugins and developer-mode connectors, claude.ai custom connectors, and hosted agent platforms that cannot run an npm package. Paste the URL; there is nothing to configure.
 
-It is shared and anonymous, so it serves the eleven tools that make sense without a caller identity (`HOSTED_TOOLS`: signing keys, attest, compliance templates, wallet trust and batch trust, the merchant and token directories, the free discount check, code validation), and the metered tools share one free daily allowance. Past it, a call is refused with a pointer here. For your own allowance, key and credit management, or the merchant tools, run the package locally with your key as above.
+It is shared and anonymous, so it serves the eleven tools that make sense without a caller identity (`HOSTED_TOOLS`: signing keys, attest, compliance templates, wallet trust and batch trust, the merchant and token directories, the free discount check, code validation, and questions about using the API), and the metered tools share one free daily allowance. Past it, a call is refused with a pointer here. For your own allowance, key and credit management, or the merchant tools, run the package locally with your key as above.
 
 To host the server yourself, build it and run `node build/http.js` with `INSUMER_API_KEY` set (`PORT`, `INSUMER_HOSTED_TOOLS` and `INSUMER_DAILY_CAP` are optional), or embed it: `createInsumerServer(options)` from the package root returns a configured server for any transport.
 
